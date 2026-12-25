@@ -1,0 +1,1020 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>认知状态极速探针 · PVT + Go/No-Go</title>
+  <style>
+    :root {
+      --bg: #0b0e14;
+      --panel: #141923;
+      --border: #232b3a;
+      --text: #e6edf7;
+      --muted: #8b97ab;
+      --green: #22c55e;
+      --cyan: #22d3ee;
+      --amber: #f59e0b;
+      --red: #ef4444;
+    }
+
+    * { box-sizing: border-box; user-select: none; }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      background: var(--bg);
+      color: var(--text);
+      font-family: "Segoe UI", "Microsoft YaHei UI", system-ui, -apple-system, sans-serif;
+      overflow: hidden;
+    }
+
+    .app {
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+      max-width: 720px;
+      margin: 0 auto;
+      padding: 18px 24px 20px;
+    }
+
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .brand {
+      font-size: 14px;
+      font-weight: 600;
+      letter-spacing: 0.3px;
+      color: var(--muted);
+    }
+
+    .mode-switch {
+      display: flex;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 3px;
+      gap: 4px;
+    }
+
+    .mode-btn {
+      background: transparent;
+      color: var(--muted);
+      border: none;
+      border-radius: 6px;
+      padding: 5px 11px;
+      font-size: 12px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .mode-btn.active {
+      background: #232c3d;
+      color: var(--text);
+      font-weight: 600;
+    }
+
+    .progress-wrap {
+      height: 4px;
+      background: #181f2c;
+      border-radius: 4px;
+      margin-top: 12px;
+      overflow: hidden;
+    }
+
+    .progress-bar {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, var(--cyan), var(--green));
+      transition: width 0.2s ease;
+    }
+
+    .stage {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+      text-align: center;
+    }
+
+    .hidden { display: none !important; }
+
+    /* Intro screen */
+    .intro-card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 28px 30px;
+      width: 100%;
+      max-width: 540px;
+    }
+
+    .intro-title {
+      font-size: 22px;
+      font-weight: 700;
+      margin: 0 0 8px;
+    }
+
+    .intro-sub {
+      color: var(--muted);
+      font-size: 13px;
+      margin: 0 0 22px;
+      line-height: 1.6;
+    }
+
+    .rules-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      margin-bottom: 22px;
+      text-align: left;
+    }
+
+    .rule-box {
+      background: #0f131c;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px 14px;
+    }
+
+    .rule-tag {
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--cyan);
+      margin-bottom: 5px;
+      letter-spacing: 0.4px;
+    }
+
+    .rule-text {
+      font-size: 12.5px;
+      color: #cbd5e1;
+      line-height: 1.5;
+    }
+
+    .baseline-pill {
+      display: inline-block;
+      font-size: 12px;
+      color: var(--muted);
+      background: #0f131c;
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 5px 12px;
+      margin-bottom: 20px;
+    }
+
+    .start-cta {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      background: var(--cyan);
+      color: #06131a;
+      font-weight: 700;
+      font-size: 15px;
+      border: none;
+      border-radius: 10px;
+      padding: 12px 26px;
+      cursor: pointer;
+      transition: transform 0.1s ease, filter 0.15s ease;
+    }
+
+    .start-cta:hover { filter: brightness(1.08); }
+    .start-cta:active { transform: scale(0.98); }
+
+    .kbd {
+      display: inline-block;
+      border: 1px solid currentColor;
+      border-radius: 5px;
+      padding: 1px 7px;
+      font-size: 12px;
+      font-family: Consolas, monospace;
+    }
+
+    /* Task canvas */
+    .phase-label {
+      position: absolute;
+      top: 14px;
+      left: 0;
+      right: 0;
+      font-size: 13px;
+      color: var(--muted);
+    }
+
+    .fixation {
+      font-size: 46px;
+      color: #364154;
+      font-weight: 300;
+    }
+
+    .pvt-counter {
+      font-family: Consolas, "Cascadia Mono", monospace;
+      font-size: 68px;
+      font-weight: 700;
+      color: var(--cyan);
+      letter-spacing: 2px;
+      text-shadow: 0 0 24px rgba(34, 211, 238, 0.35);
+    }
+
+    .feedback-text {
+      font-size: 22px;
+      font-weight: 700;
+      letter-spacing: 0.5px;
+    }
+
+    .fb-ok { color: var(--green); }
+    .fb-warn { color: var(--amber); }
+    .fb-bad { color: var(--red); }
+
+    .go-circle {
+      width: 136px;
+      height: 136px;
+      border-radius: 50%;
+      background: var(--green);
+      box-shadow: 0 0 38px rgba(34, 197, 94, 0.45);
+    }
+
+    .nogo-cross {
+      font-size: 126px;
+      line-height: 1;
+      font-weight: 800;
+      color: var(--red);
+      text-shadow: 0 0 34px rgba(239, 68, 68, 0.45);
+    }
+
+    .transition-box {
+      max-width: 440px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 24px 28px;
+    }
+
+    .transition-box h2 {
+      margin: 0 0 12px;
+      font-size: 20px;
+    }
+
+    .legend-row {
+      display: flex;
+      justify-content: center;
+      gap: 28px;
+      margin: 16px 0 8px;
+      font-size: 14px;
+    }
+
+    .dot-green { color: var(--green); font-weight: 700; }
+    .dot-red { color: var(--red); font-weight: 700; }
+
+    /* Result screen */
+    .result-card {
+      width: 100%;
+      max-width: 580px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 22px 24px;
+      text-align: left;
+    }
+
+    .result-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      margin-bottom: 16px;
+    }
+
+    .verdict-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 20px;
+      font-weight: 800;
+    }
+
+    .verdict-FRESH { color: var(--green); }
+    .verdict-BORDERLINE { color: var(--amber); }
+    .verdict-FATIGUED { color: var(--red); }
+
+    .battery-box {
+      text-align: right;
+    }
+
+    .battery-num {
+      font-size: 32px;
+      font-weight: 800;
+      line-height: 1;
+      font-family: Consolas, monospace;
+    }
+
+    .battery-label {
+      font-size: 11px;
+      color: var(--muted);
+      margin-top: 3px;
+    }
+
+    .metrics-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+
+    .metric-tile {
+      background: #0f131c;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+    }
+
+    .metric-val {
+      font-size: 18px;
+      font-weight: 700;
+      font-family: Consolas, monospace;
+      margin-bottom: 3px;
+    }
+
+    .metric-name {
+      font-size: 11px;
+      color: var(--muted);
+    }
+
+    .reason-line {
+      font-size: 13px;
+      color: #cbd5e1;
+      background: #0f131c;
+      border-left: 3px solid var(--cyan);
+      padding: 10px 12px;
+      border-radius: 0 8px 8px 0;
+      margin-bottom: 14px;
+      line-height: 1.5;
+    }
+
+    .reason-line.fatigued { border-left-color: var(--red); }
+    .reason-line.borderline { border-left-color: var(--amber); }
+
+    .rest-panel {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: rgba(239, 68, 68, 0.1);
+      border: 1px solid rgba(239, 68, 68, 0.35);
+      border-radius: 10px;
+      padding: 12px 16px;
+      margin-bottom: 14px;
+    }
+
+    .rest-timer {
+      font-family: Consolas, monospace;
+      font-size: 26px;
+      font-weight: 800;
+      color: #fca5a5;
+    }
+
+    .actions-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-top: 8px;
+    }
+
+    .btn-secondary {
+      background: #1e2636;
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 14px;
+      font-size: 12.5px;
+      cursor: pointer;
+    }
+
+    .btn-secondary:hover { background: #273247; }
+
+    .feedback-pills {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 11.5px;
+      color: var(--muted);
+    }
+
+    .pill-btn {
+      background: transparent;
+      color: var(--muted);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 4px 10px;
+      font-size: 11.5px;
+      cursor: pointer;
+    }
+
+    .pill-btn:hover { color: var(--text); border-color: #475569; }
+    .pill-btn.selected { background: #232c3d; color: var(--cyan); border-color: var(--cyan); }
+
+    .footer-hint {
+      font-size: 11.5px;
+      color: #5f6d82;
+      text-align: center;
+      padding-top: 8px;
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <div class="topbar">
+      <div class="brand">FATIGUE GUARD · 认知状态客观探针</div>
+      <div class="mode-switch">
+        <button id="btnModeBaseline" class="mode-btn" type="button">开工基线 (~60s)</button>
+        <button id="btnModeCheck" class="mode-btn" type="button">快速复测 (~45s)</button>
+      </div>
+    </div>
+
+    <div class="progress-wrap">
+      <div id="progressBar" class="progress-bar"></div>
+    </div>
+
+    <div class="stage">
+      <!-- Intro -->
+      <div id="viewIntro" class="intro-card">
+        <h1 id="introTitle" class="intro-title">快速认知复测</h1>
+        <p id="introSub" class="intro-sub">
+          无需自我评估，仅凭底层神经反射测出当前警觉度与“防乱批准”刹车力。全程只需按 <strong>空格键</strong>。
+        </p>
+
+        <div id="baselinePill" class="baseline-pill">正在加载今日基线状态...</div>
+
+        <div class="rules-grid">
+          <div class="rule-box">
+            <div class="rule-tag">第一段 · PVT 警觉度</div>
+            <div class="rule-text">黑屏等待，一旦出现<strong>青色跳动数字</strong>，立刻按空格（别抢跑）。</div>
+          </div>
+          <div class="rule-box">
+            <div class="rule-tag">第二段 · Go / No-Go 刹车力</div>
+            <div class="rule-text">出现<strong style="color:#22c55e">绿圆</strong>立刻按空格；出现<strong style="color:#ef4444">红叉</strong>千万忍住别按。</div>
+          </div>
+        </div>
+
+        <button id="btnStart" class="start-cta" type="button">
+          按 <span class="kbd">Space</span> 立即开始
+        </button>
+      </div>
+
+      <!-- Running Canvas -->
+      <div id="viewRun" class="hidden" style="width:100%;height:100%;display:flex;align-items:center;justify-content:center;position:relative;">
+        <div id="phaseLabel" class="phase-label"></div>
+        <div id="stimFixation" class="fixation hidden">+</div>
+        <div id="stimPvt" class="pvt-counter hidden">000</div>
+        <div id="stimGo" class="go-circle hidden"></div>
+        <div id="stimNoGo" class="nogo-cross hidden">✕</div>
+        <div id="stimFeedback" class="feedback-text hidden"></div>
+        <div id="stimTransition" class="transition-box hidden">
+          <h2>第一段完成 · 即将进入刹车力测试</h2>
+          <div class="legend-row">
+            <span class="dot-green">● 绿圆 = 立刻按空格</span>
+            <span class="dot-red">✕ 红叉 = 千万别按</span>
+          </div>
+          <div style="font-size:12px;color:#8b97ab;margin-top:8px;">2 秒后自动开始...</div>
+        </div>
+      </div>
+
+      <!-- Result -->
+      <div id="viewResult" class="result-card hidden">
+        <div class="result-header">
+          <div>
+            <div id="verdictBadge" class="verdict-badge"></div>
+            <div id="syncNote" style="font-size:12px;color:#8b97ab;margin-top:4px;"></div>
+          </div>
+          <div class="battery-box">
+            <div id="batteryNum" class="battery-num">--%</div>
+            <div class="battery-label">认知剩余电量</div>
+          </div>
+        </div>
+
+        <div class="metrics-grid">
+          <div class="metric-tile">
+            <div id="mPvtMed" class="metric-val">--</div>
+            <div id="mPvtSub" class="metric-name">PVT 中位反应时</div>
+          </div>
+          <div class="metric-tile">
+            <div id="mLapses" class="metric-val">--</div>
+            <div class="metric-name">失神 (&gt;500ms)</div>
+          </div>
+          <div class="metric-tile">
+            <div id="mFalseAlarm" class="metric-val">--</div>
+            <div class="metric-name">红叉误触 (刹车)</div>
+          </div>
+          <div class="metric-tile">
+            <div id="mGoMed" class="metric-val">--</div>
+            <div class="metric-name">Go 反应时</div>
+          </div>
+        </div>
+
+        <div id="reasonLine" class="reason-line"></div>
+
+        <div id="restPanel" class="rest-panel hidden">
+          <div>
+            <div style="font-size:13.5px;font-weight:700;color:#fecaca;">建议离开屏幕休息 15 分钟</div>
+            <div style="font-size:11.5px;color:#fca5a5;margin-top:2px;">Antigravity 旁路 Hook 已同步，期间对话将附带休息提示</div>
+          </div>
+          <div id="restTimer" class="rest-timer">15:00</div>
+        </div>
+
+        <div class="actions-row">
+          <div class="feedback-pills">
+            <span>校准标注(可选):</span>
+            <button id="fbTired" class="pill-btn" type="button">确实糊了</button>
+            <button id="fbFresh" class="pill-btn" type="button">其实清醒</button>
+          </div>
+          <div style="display:flex;gap:8px;">
+            <button id="btnRetry" class="btn-secondary" type="button">再测一次</button>
+            <button id="btnClose" class="btn-secondary" type="button">关闭 (Esc)</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="footer-hint">仅本地离线运行 · 纯旁路不参与任何 Agent 讨论 · 按 Esc 可随时关闭</div>
+  </div>
+
+  <script>
+    const qs = new URLSearchParams(window.location.search);
+    let currentMode = qs.get('mode') === 'baseline' ? 'baseline' : 'check';
+    let initData = null;
+    let state = 'intro'; // intro | pvt_wait | pvt_stim | pvt_fb | transition | gng_isi | gng_stim | gng_fb | result
+
+    let pvtTotal = 6;
+    let gngTotal = 14;
+    let noGoRatio = 0.25;
+
+    let pvtIndex = 0;
+    let pvtRtsMs = [];
+    let pvtFalseStarts = 0;
+    let pvtFalseStartsInTrial = 0;
+
+    let gngQueue = [];
+    let gngIndex = 0;
+    let goNoGoTrials = [];
+    let gngResponded = false;
+
+    let stimStartPerf = 0;
+    let activeTimer = null;
+    let rafId = null;
+    let restInterval = null;
+    let lastProbeId = '';
+
+    const el = (id) => document.getElementById(id);
+
+    function clearTimers() {
+      if (activeTimer) { clearTimeout(activeTimer); activeTimer = null; }
+      if (rafId) { cancelAnimationFrame(rafId); rafId = null; }
+    }
+
+    function hideAllStim() {
+      ['stimFixation', 'stimPvt', 'stimGo', 'stimNoGo', 'stimFeedback', 'stimTransition']
+        .forEach((id) => el(id).classList.add('hidden'));
+    }
+
+    function setProgress(done, total) {
+      const pct = total > 0 ? Math.min(100, Math.round((done / total) * 100)) : 0;
+      el('progressBar').style.width = pct + '%';
+    }
+
+    function updateModeUI() {
+      el('btnModeBaseline').classList.toggle('active', currentMode === 'baseline');
+      el('btnModeCheck').classList.toggle('active', currentMode === 'check');
+      if (currentMode === 'baseline') {
+        el('introTitle').textContent = '每日开工基线校准';
+        el('introSub').innerHTML = '建立今天清醒状态下的反应时基准（8 次 PVT + 16 次 Go/No-Go，约 60 秒）。全程只按 <strong>空格键</strong>。';
+      } else {
+        el('introTitle').textContent = '快速认知状态复测';
+        el('introSub').innerHTML = '与今日基线对比警觉度与“防乱批准”刹车力（6 次 PVT + 14 次 Go/No-Go，约 45 秒）。全程只按 <strong>空格键</strong>。';
+      }
+      if (initData) {
+        const spec = initData.config[currentMode] || initData.config.check;
+        pvtTotal = spec.pvtTrials;
+        gngTotal = spec.goNoGoTrials;
+        noGoRatio = spec.noGoRatio;
+      }
+    }
+
+    async function loadInit() {
+      const res = await fetch('/api/init?mode=' + encodeURIComponent(currentMode));
+      initData = await res.json();
+      updateModeUI();
+
+      if (initData.baseline) {
+        el('baselinePill').textContent =
+          `今日基线已校准 · 中位反应时 ${initData.baseline.pvtMedianMs} ms`;
+      } else {
+        el('baselinePill').textContent =
+          '今日尚未校准基线（直接复测将暂用默认基准 285 ms）';
+      }
+    }
+
+    function buildGngQueue(total, ratio) {
+      const noGoCount = Math.max(2, Math.round(total * ratio));
+      const arr = [];
+      for (let i = 0; i < noGoCount; i++) arr.push('nogo');
+      for (let i = noGoCount; i < total; i++) arr.push('go');
+      // Fisher-Yates shuffle
+      for (let i = arr.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [arr[i], arr[j]] = [arr[j], arr[i]];
+      }
+      // Ensure first trial is always 'go' so user builds momentum first
+      if (arr[0] === 'nogo') {
+        const goIdx = arr.indexOf('go');
+        if (goIdx > 0) [arr[0], arr[goIdx]] = [arr[goIdx], arr[0]];
+      }
+      return arr;
+    }
+
+    function startTest() {
+      clearTimers();
+      if (restInterval) { clearInterval(restInterval); restInterval = null; }
+
+      pvtIndex = 0;
+      pvtRtsMs = [];
+      pvtFalseStarts = 0;
+      pvtFalseStartsInTrial = 0;
+
+      gngQueue = buildGngQueue(gngTotal, noGoRatio);
+      gngIndex = 0;
+      goNoGoTrials = [];
+
+      el('viewIntro').classList.add('hidden');
+      el('viewResult').classList.add('hidden');
+      el('viewRun').classList.remove('hidden');
+      setProgress(0, pvtTotal + gngTotal);
+
+      runNextPvt();
+    }
+
+    function runNextPvt() {
+      clearTimers();
+      if (pvtIndex >= pvtTotal) {
+        startGngTransition();
+        return;
+      }
+      state = 'pvt_wait';
+      el('phaseLabel').textContent = `第一段 · PVT 警觉度（${pvtIndex + 1} / ${pvtTotal}）`;
+      hideAllStim();
+      el('stimFixation').classList.remove('hidden');
+
+      const minWait = 1800;
+      const maxWait = currentMode === 'baseline' ? 4400 : 4000;
+      const delay = minWait + Math.random() * (maxWait - minWait);
+
+      activeTimer = setTimeout(() => {
+        showPvtStimulus();
+      }, delay);
+    }
+
+    function showPvtStimulus() {
+      state = 'pvt_stim';
+      hideAllStim();
+      const counter = el('stimPvt');
+      counter.textContent = '000';
+      counter.classList.remove('hidden');
+      stimStartPerf = performance.now();
+
+      function tick() {
+        if (state !== 'pvt_stim') return;
+        const elapsed = Math.round(performance.now() - stimStartPerf);
+        counter.textContent = String(elapsed).padStart(3, '0');
+        if (elapsed >= 1500) {
+          recordPvtResponse(1500, true);
+          return;
+        }
+        rafId = requestAnimationFrame(tick);
+      }
+      rafId = requestAnimationFrame(tick);
+    }
+
+    function recordPvtResponse(rtMs, timedOut = false) {
+      clearTimers();
+      const falseStartCutoff = initData?.config?.scoring?.pvtFalseStartMs ?? 100;
+      const lapseCutoff = initData?.config?.scoring?.pvtLapseMs ?? 500;
+
+      if (!timedOut && rtMs < falseStartCutoff) {
+        handlePvtFalseStart();
+        return;
+      }
+
+      pvtRtsMs.push(Math.round(rtMs));
+      pvtIndex += 1;
+      pvtFalseStartsInTrial = 0;
+      setProgress(pvtIndex, pvtTotal + gngTotal);
+
+      state = 'pvt_fb';
+      hideAllStim();
+      const fb = el('stimFeedback');
+      fb.className = 'feedback-text';
+      if (timedOut) {
+        fb.textContent = '超时未按 · 失神';
+        fb.classList.add('fb-bad');
+      } else if (rtMs >= lapseCutoff) {
+        fb.textContent = `${Math.round(rtMs)} ms · 失神`;
+        fb.classList.add('fb-bad');
+      } else {
+        fb.textContent = `${Math.round(rtMs)} ms`;
+        fb.classList.add('fb-ok');
+      }
+      fb.classList.remove('hidden');
+
+      activeTimer = setTimeout(() => runNextPvt(), 480);
+    }
+
+    function handlePvtFalseStart() {
+      clearTimers();
+      pvtFalseStarts += 1;
+      pvtFalseStartsInTrial += 1;
+      state = 'pvt_fb';
+      hideAllStim();
+      const fb = el('stimFeedback');
+      fb.className = 'feedback-text fb-warn';
+      fb.textContent = '抢跑了 · 等数字出现再按';
+      fb.classList.remove('hidden');
+
+      // Cap repeated false starts on a single trial so user can never get stuck
+      if (pvtFalseStartsInTrial >= 3) {
+        pvtFalseStartsInTrial = 0;
+      }
+      activeTimer = setTimeout(() => runNextPvt(), 650);
+    }
+
+    function startGngTransition() {
+      clearTimers();
+      state = 'transition';
+      el('phaseLabel').textContent = '准备进入第二段 · Go / No-Go 刹车力测试';
+      hideAllStim();
+      el('stimTransition').classList.remove('hidden');
+
+      activeTimer = setTimeout(() => {
+        runNextGng();
+      }, 2200);
+    }
+
+    function runNextGng() {
+      clearTimers();
+      if (gngIndex >= gngQueue.length) {
+        finishAndSubmit();
+        return;
+      }
+      state = 'gng_isi';
+      el('phaseLabel').textContent = `第二段 · 绿圆按空格 / 红叉忍住（${gngIndex + 1} / ${gngQueue.length}）`;
+      hideAllStim();
+      el('stimFixation').classList.remove('hidden');
+
+      const isi = 620 + Math.random() * 340;
+      activeTimer = setTimeout(() => {
+        showGngStimulus();
+      }, isi);
+    }
+
+    function showGngStimulus() {
+      state = 'gng_stim';
+      gngResponded = false;
+      const stim = gngQueue[gngIndex];
+      hideAllStim();
+      if (stim === 'go') {
+        el('stimGo').classList.remove('hidden');
+      } else {
+        el('stimNoGo').classList.remove('hidden');
+      }
+      stimStartPerf = performance.now();
+
+      activeTimer = setTimeout(() => {
+        if (!gngResponded) {
+          goNoGoTrials.push({ stimulus: stim, responded: false, rtMs: null });
+          gngIndex += 1;
+          setProgress(pvtTotal + gngIndex, pvtTotal + gngTotal);
+          if (stim === 'go') {
+            showGngFeedback('漏按绿圆', 'fb-warn', 360);
+          } else {
+            runNextGng();
+          }
+        }
+      }, 720);
+    }
+
+    function showGngFeedback(text, cls, durationMs) {
+      state = 'gng_fb';
+      hideAllStim();
+      const fb = el('stimFeedback');
+      fb.className = 'feedback-text ' + cls;
+      fb.textContent = text;
+      fb.classList.remove('hidden');
+      activeTimer = setTimeout(() => runNextGng(), durationMs);
+    }
+
+    function handleGngPress() {
+      if (gngResponded) return;
+      gngResponded = true;
+      clearTimers();
+      const rtMs = Math.round(performance.now() - stimStartPerf);
+      const stim = gngQueue[gngIndex];
+
+      goNoGoTrials.push({ stimulus: stim, responded: true, rtMs });
+      gngIndex += 1;
+      setProgress(pvtTotal + gngIndex, pvtTotal + gngTotal);
+
+      if (stim === 'nogo') {
+        showGngFeedback('误触红叉！', 'fb-bad', 520);
+      } else {
+        showGngFeedback(`${rtMs} ms`, 'fb-ok', 280);
+      }
+    }
+
+    async function finishAndSubmit() {
+      clearTimers();
+      state = 'result';
+      setProgress(1, 1);
+
+      const res = await fetch('/api/result', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          mode: currentMode,
+          pvtRtsMs,
+          pvtFalseStarts,
+          goNoGoTrials
+        })
+      });
+      const data = await res.json();
+      lastProbeId = data.probeId || '';
+      renderResult(data);
+    }
+
+    function renderResult(data) {
+      el('viewRun').classList.add('hidden');
+      el('viewResult').classList.remove('hidden');
+      el('fbTired').classList.remove('selected');
+      el('fbFresh').classList.remove('selected');
+
+      const sc = data.scored;
+      const badge = el('verdictBadge');
+      const reasonEl = el('reasonLine');
+      const restPanel = el('restPanel');
+
+      if (currentMode === 'baseline') {
+        badge.className = 'verdict-badge verdict-FRESH';
+        badge.textContent = '✓ 今日基线已校准';
+        el('syncNote').textContent = '已写入本地 state.json，后续复测将以此为基准对比';
+        el('batteryNum').textContent = '100%';
+        el('batteryNum').style.color = 'var(--green)';
+        restPanel.classList.add('hidden');
+        reasonEl.className = 'reason-line';
+        reasonEl.textContent =
+          sc.pvtLapses >= 2 || sc.commissionErrors >= 2
+            ? `基线已记录（中位 ${sc.pvtMedianMs} ms），但本次失神 ${sc.pvtLapses} 次、红叉误触 ${sc.commissionErrors} 次，提示你刚开工状态偏疲惫，建议稍后重测校准。`
+            : `基线质量良好（中位反应时 ${sc.pvtMedianMs} ms）。可以安心开始今天的学术研究了。`;
+      } else {
+        const verdictTextMap = {
+          FRESH: '● 状态良好 · 保持专注',
+          BORDERLINE: '▲ 轻度波动 · 放慢审批节奏',
+          FATIGUED: '🛑 认知疲劳已确凿 · 建议休息'
+        };
+        badge.className = 'verdict-badge verdict-' + sc.verdict;
+        badge.textContent = verdictTextMap[sc.verdict] || sc.verdict;
+
+        const srcText = data.triggerSource === 'after_alert'
+          ? '来源：静默提醒后复测（已自动关联校准日志）'
+          : '来源：主动抽查（已同步至旁路 Hook 与校准日志）';
+        el('syncNote').textContent = srcText;
+
+        el('batteryNum').textContent = sc.batteryScore + '%';
+        el('batteryNum').style.color =
+          sc.verdict === 'FATIGUED' ? 'var(--red)' : sc.verdict === 'BORDERLINE' ? 'var(--amber)' : 'var(--green)';
+
+        reasonEl.className = 'reason-line ' + (sc.verdict === 'FATIGUED' ? 'fatigued' : sc.verdict === 'BORDERLINE' ? 'borderline' : '');
+        reasonEl.textContent =
+          sc.reasons && sc.reasons.length > 0
+            ? '客观指标：' + sc.reasons.join('；') + '。'
+            : '客观指标均处于今日基线正常范围内，未发现失神或抑制失控迹象。';
+
+        if (sc.verdict === 'FATIGUED') {
+          restPanel.classList.remove('hidden');
+          startRestCountdown((data.restResetMinutes || 15) * 60);
+        } else {
+          restPanel.classList.add('hidden');
+        }
+      }
+
+      const ratioPct = Math.round(sc.rtSlowingRatio * 100);
+      const ratioSign = ratioPct > 0 ? `+${ratioPct}%` : `${ratioPct}%`;
+      el('mPvtMed').textContent = `${sc.pvtMedianMs} ms`;
+      el('mPvtSub').textContent =
+        currentMode === 'baseline'
+          ? '今日基准中位 RT'
+          : `较基线 ${sc.baselineMedianMs}ms (${ratioSign})`;
+
+      el('mLapses').textContent = `${sc.pvtLapses} 次`;
+      el('mLapses').style.color = sc.pvtLapses >= 2 ? 'var(--red)' : sc.pvtLapses === 1 ? 'var(--amber)' : 'var(--text)';
+
+      el('mFalseAlarm').textContent = `${sc.commissionErrors} 次`;
+      el('mFalseAlarm').style.color = sc.commissionErrors >= 2 ? 'var(--red)' : sc.commissionErrors === 1 ? 'var(--amber)' : 'var(--text)';
+
+      el('mGoMed').textContent = sc.goMedianMs ? `${sc.goMedianMs} ms` : '--';
+    }
+
+    function startRestCountdown(totalSeconds) {
+      if (restInterval) clearInterval(restInterval);
+      let rem = totalSeconds;
+      const render = () => {
+        const m = String(Math.floor(rem / 60)).padStart(2, '0');
+        const s = String(rem % 60).padStart(2, '0');
+        el('restTimer').textContent = `${m}:${s}`;
+      };
+      render();
+      restInterval = setInterval(() => {
+        rem = Math.max(0, rem - 1);
+        render();
+        if (rem === 0) clearInterval(restInterval);
+      }, 1000);
+    }
+
+    async function sendFeedback(label) {
+      if (!lastProbeId) return;
+      el('fbTired').classList.toggle('selected', label === 'tired');
+      el('fbFresh').classList.toggle('selected', label === 'fresh');
+      await fetch('/api/feedback', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ probeId: lastProbeId, selfLabel: label })
+      });
+    }
+
+    function closeApp() {
+      try { navigator.sendBeacon('/api/close'); } catch {}
+      window.close();
+    }
+
+    window.addEventListener('beforeunload', () => {
+      try { navigator.sendBeacon('/api/close'); } catch {}
+    });
+
+    document.addEventListener('keydown', (e) => {
+      if (e.code === 'Escape') {
+        e.preventDefault();
+        closeApp();
+        return;
+      }
+      if (e.code !== 'Space' || e.repeat) return;
+      e.preventDefault();
+
+      if (state === 'intro') {
+        startTest();
+      } else if (state === 'pvt_wait') {
+        handlePvtFalseStart();
+      } else if (state === 'pvt_stim') {
+        recordPvtResponse(performance.now() - stimStartPerf, false);
+      } else if (state === 'gng_stim') {
+        handleGngPress();
+      }
+    });
+
+    el('btnStart').addEventListener('click', () => startTest());
+    el('btnRetry').addEventListener('click', () => {
+      loadInit().then(() => startTest());
+    });
+    el('btnClose').addEventListener('click', () => closeApp());
+    el('fbTired').addEventListener('click', () => sendFeedback('tired'));
+    el('fbFresh').addEventListener('click', () => sendFeedback('fresh'));
+
+    el('btnModeBaseline').addEventListener('click', () => {
+      if (state !== 'intro' && state !== 'result') return;
+      currentMode = 'baseline';
+      updateModeUI();
+      if (state === 'result') {
+        el('viewResult').classList.add('hidden');
+        el('viewIntro').classList.remove('hidden');
+        state = 'intro';
+      }
+    });
+
+    el('btnModeCheck').addEventListener('click', () => {
+      if (state !== 'intro' && state !== 'result') return;
+      currentMode = 'check';
+      updateModeUI();
+      if (state === 'result') {
+        el('viewResult').classList.add('hidden');
+        el('viewIntro').classList.remove('hidden');
+        state = 'intro';
+      }
+    });
+
+    loadInit();
+  </script>
+</body>
+</html>

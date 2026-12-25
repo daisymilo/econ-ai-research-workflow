@@ -1,0 +1,15 @@
+# OS & Editor
+.DS_Store
+Thumbs.db
+desktop.ini
+*.swp
+*.tmp
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+
+# Local runtime logs & sidecar state
+*.log
+.fatigue-guard/

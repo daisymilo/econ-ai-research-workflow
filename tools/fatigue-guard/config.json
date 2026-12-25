@@ -1,0 +1,76 @@
+{
+  "probePort": 17823,
+  "detection": {
+    "minHeavyOutputChars": 800,
+    "minHeavyToolSteps": 3,
+    "fastApproveSeconds": 10,
+    "maxShortReplyChars": 12,
+    "impossibleReadingCharsPerSec": 180,
+    "rubberStampWords": [
+      "好",
+      "好的",
+      "好吧",
+      "行",
+      "行吧",
+      "可以",
+      "继续",
+      "继续吧",
+      "同意",
+      "批准",
+      "执行",
+      "执行吧",
+      "没问题",
+      "改吧",
+      "做吧",
+      "按这个来",
+      "就这样",
+      "ok",
+      "okay",
+      "yes",
+      "y",
+      "yep",
+      "sure",
+      "go",
+      "go ahead",
+      "continue",
+      "proceed",
+      "lgtm",
+      "approve",
+      "approved",
+      "looks good",
+      "sounds good",
+      "do it"
+    ],
+    "continuousWorkMinutes": 50,
+    "highTurnCountInStretch": 15,
+    "breakGapMinutes": 8,
+    "restResetMinutes": 15,
+    "suspectedThresholdScore": 60,
+    "suspectedCooldownMinutes": 20,
+    "freshGraceMinutes": 35,
+    "alertLinkWindowMinutes": 15
+  },
+  "probe": {
+    "baseline": {
+      "pvtTrials": 8,
+      "goNoGoTrials": 16,
+      "noGoRatio": 0.25
+    },
+    "check": {
+      "pvtTrials": 6,
+      "goNoGoTrials": 14,
+      "noGoRatio": 0.25
+    },
+    "scoring": {
+      "defaultBaselineMedianMs": 285,
+      "pvtLapseMs": 500,
+      "pvtFalseStartMs": 100,
+      "fatiguedBatteryThreshold": 55,
+      "borderlineBatteryThreshold": 75,
+      "fatiguedLapseCount": 2,
+      "fatiguedFalseAlarmCount": 2,
+      "fatiguedRtSlowingRatio": 0.20,
+      "borderlineRtSlowingRatio": 0.12
+    }
+  }
+}
